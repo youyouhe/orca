@@ -16,6 +16,7 @@ import { getDefaultUserDataPath } from '../runtime/profile/metadata'
 import { RuntimeClientError } from '../runtime/connection/types'
 import type { RuntimeClient } from '../runtime/client'
 import { HOST_ADD_HANDLERS } from './host-add'
+import { HOST_LIFECYCLE_HANDLERS } from './host-lifecycle'
 import { localSuccess } from './local-success-envelope'
 
 import { rejectRemoteSelectionFlags } from '../dispatch/remote-selection-flag-rejection'
@@ -34,6 +35,7 @@ import { listEnvironments } from '../../shared/remote-runtime/host-store/runtime
 
 export const ENVIRONMENT_HANDLERS: Record<string, CommandHandler> = {
   ...HOST_ADD_HANDLERS,
+  ...HOST_LIFECYCLE_HANDLERS,
   'host name': async ({ client, flags, json }) => {
     const requestedName = flags.get('name')
     if (requestedName !== undefined && typeof requestedName !== 'string') {
