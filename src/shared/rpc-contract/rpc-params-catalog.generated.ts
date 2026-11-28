@@ -1333,6 +1333,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.connectors': BotConnectors,
   'bots.create': BotCreate,
   'bots.createOffer': BotCreateOfferRequest,
+  'bots.createOwner': BotCreate,
   'bots.delete': BotDelete,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,

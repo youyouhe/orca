@@ -25,7 +25,7 @@ import { openEmptyBotChat, runtimeBotChatTreeHost } from '../../../bots/bot-chat
 import { forgetDeletedBotTools } from './bots-tools'
 import { composioBotsOf } from './bots-composio'
 import { ownerOnly } from './bots-caller-gates'
-import { BOT_CREATE_METHOD } from './bots-create'
+import { BOT_CREATE_METHOD, BOT_CREATE_OWNER_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
 import { BOT_CHATS_METHODS, botChatsSummary, readBotChats } from './bots-chats'
 import { BOT_CHAT_TREE_METHODS } from './bots-chat-tree'
@@ -182,6 +182,7 @@ export const BOT_METHODS = [
     }
   }),
   BOT_CREATE_METHOD,
+  BOT_CREATE_OWNER_METHOD,
   BOT_AGENT_CHOICES_METHOD,
   ...BOT_CHATS_METHODS,
   ...BOT_CHAT_TREE_METHODS,

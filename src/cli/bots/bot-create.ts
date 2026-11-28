@@ -1,6 +1,12 @@
-// `orca bot create --offer`: shows the owner a card proposing a new bot, which creates nothing until
-// they press Create bot. Creating a bot is the owner's, in Orca.
+// `orca bot create --confirm`: creates a bot from this computer's shell. From a bot's chat only
+// `--offer` works: it shows the owner a card, which creates nothing until they press Create bot.
 import { readInjectedAgentSessionId } from '../../shared/agent-session/lifecycle/launch/agent-session-caller-env'
+import { BOT_AGENTS, isBotAgent, type Bot } from '../../shared/bot-types'
+import {
+  proposalCreateParams,
+  templateProposal,
+  type BotProposal
+} from '../../shared/bots/bot-proposal'
 import { BOT_TEMPLATES, botTemplate } from '../../shared/bots/bot-templates'
 import type { HandedWorkspace } from '../../shared/bots/bot-made-for-workspaces'
 import type {
@@ -102,15 +108,87 @@ async function offer({ flags, client, json }: Parameters<CommandHandler>[0]): Pr
   printResult(result, json, (value) => value.message)
 }
 
+async function createConfirmed({
+  flags,
+  client,
+  json
+}: Parameters<CommandHandler>[0]): Promise<void> {
+  if (readInjectedAgentSessionId()) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'A bot can’t create a bot. Propose one with --offer; your owner creates it from the card.'
+    )
+  }
+  const templateId = getOptionalStringFlag(flags, 'template')
+  const template = templateId === undefined ? null : botTemplate(templateId)
+  if (templateId !== undefined && !template) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `--template is one of: ${BOT_TEMPLATES.map((entry) => entry.id).join(', ')}`
+    )
+  }
+  const purpose = getOptionalStringFlag(flags, 'purpose') ?? template?.line
+  if (!purpose) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      '--confirm needs --purpose: what the bot is for, in one sentence.'
+    )
+  }
+  const agent = getOptionalStringFlag(flags, 'agent') ?? 'claude'
+  if (!isBotAgent(agent)) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `Bots can’t run on ${agent}; use one of: ${BOT_AGENTS.join(', ')}.`
+    )
+  }
+  const field = (name: 'watches' | 'does' | 'reports') =>
+    getOptionalStringFlag(flags, name) ?? template?.[name]
+  const watches = field('watches')
+  const does = field('does')
+  const reports = field('reports')
+  const worktrees = await worktreesOf(client, getRepeatedStringFlag(flags, 'worktree'))
+  const proposal: BotProposal = {
+    ...(template ? templateProposal(template) : {}),
+    name: getRequiredStringFlag(flags, 'name'),
+    purpose,
+    ...(watches ? { watches } : {}),
+    ...(does ? { does } : {}),
+    ...(reports ? { reports } : {}),
+    ...(worktrees.length ? { worktrees } : {})
+  }
+  const result = await callBots<{ bot: Bot }>(
+    client,
+    'bots.createOwner',
+    proposalCreateParams(proposal, agent, { templatePackages: true })
+  )
+  printResult(
+    result,
+    json,
+    ({ bot }) => `${bot.name} (${bot.agent})  id: ${bot.id}  folder: ${bot.folder}`
+  )
+}
+
 export const BOT_CREATE_HANDLERS: Record<string, CommandHandler> = {
   'bot create': async (context) => {
-    // Only the owner creates a bot, in Orca; from the CLI a bot can only propose one.
-    if (!context.flags.has('offer')) {
+    const wantsOffer = context.flags.has('offer')
+    const wantsConfirm = context.flags.has('confirm')
+    if (wantsOffer && wantsConfirm) {
       throw new RuntimeClientError(
         'invalid_argument',
-        'A bot can’t create a bot. Propose one with --offer; your owner creates it from the card.'
+        '--offer and --confirm are mutually exclusive: --confirm creates a bot from this computer, --offer proposes one from a bot’s chat.'
       )
     }
-    await offer(context)
+    if (wantsConfirm) {
+      await createConfirmed(context)
+      return
+    }
+    if (wantsOffer) {
+      await offer(context)
+      return
+    }
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Choose --confirm to create a bot from this computer, or --offer (from a bot’s chat) to propose one to your owner.'
+    )
   }
 }
