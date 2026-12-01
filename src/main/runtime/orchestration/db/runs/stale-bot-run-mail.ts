@@ -4,6 +4,7 @@
 import type { OrchestrationDb } from '../orchestration-db'
 import { isOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address'
 import { currentRunCoordinatorOrcaSessionId } from './run-coordinator-orca-session'
+import { setStructuredMailHostEnsure } from '../../mailbox/structured-pointer/structured-mail-host-ensure'
 
 export type StaleBotRunMailHost = {
   /** The bot's current chat session, or null when the bot has none here. */
@@ -118,4 +119,15 @@ export function repointStaleBotRunMailHandle(
     console.warn('[orchestration] failed to repoint a stale bot Run', mailboxHandle, error)
     return null
   }
+}
+
+/** One call from the runtime: both hooks the mail delivery edge needs from it. */
+export function installStaleBotRunMailDelivery(
+  runtime: StaleBotRunMailRuntime & {
+    ensureStructuredAgentSessionHost: () => Promise<void>
+  },
+  notifications: { staleBotRunMailRepoint: ((handle: string) => string | null) | null }
+): void {
+  setStructuredMailHostEnsure(() => runtime.ensureStructuredAgentSessionHost())
+  notifications.staleBotRunMailRepoint = (handle) => repointStaleBotRunMailHandle(runtime, handle)
 }
