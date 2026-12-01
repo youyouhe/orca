@@ -16,6 +16,7 @@ import { resolveItem } from '../../bots-items-write-support'
 import { refuse } from './bot-recipient'
 import { mayReachBot, sendToBot } from './bot-request-send'
 import { itemMailFilesBody, withItemMailFiles } from './bot-item-mail-files'
+import { withUnattendedRunWarning } from './run-mailbox-attendance'
 
 /** `--chat new`: the receiving bot starts a new chat for a handoff or question. */
 export const BOT_NEW_CHAT = 'new'
@@ -55,7 +56,13 @@ export async function routeBotMail(
     mayReachBot(context.runtime, to, mail.sender) &&
     (await sendToBot(context, { ...mail, to, newChat }))
   if (toBot) {
-    return { receipt: toBot.receipt }
+    return {
+      receipt: await withUnattendedRunWarning(
+        context.runtime,
+        context.runtime.getOrchestrationDb(),
+        toBot.receipt
+      )
+    }
   }
   // Ordinary mail takes no image blocks: its admitted files all go in its body.
   return mail.images === input.images ? { to } : { to, body: itemMailFilesBody(mail) }

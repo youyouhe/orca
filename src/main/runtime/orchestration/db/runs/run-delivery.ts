@@ -133,6 +133,19 @@ export function hasOutstandingRunDelivery(this: OrchestrationDb, runId: string):
   return this.hasOutstandingMailboxDelivery(`run:${runId}`)
 }
 
+/** Messages still waiting in a Run's mailbox, read or not: the queue a send would join. */
+export function countUndeliveredRunMailbox(this: OrchestrationDb, runId: string): number {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: COUNT(*) projects one count column.
+  const row = this.db
+    .prepare(
+      `SELECT COUNT(*) AS count FROM messages
+       WHERE run_id = ? AND to_handle = ? AND delivered_at IS NULL
+         AND delivery_contract = 'current_delivery'`
+    )
+    .get(runId, `run:${runId}`) as { count: number } | undefined
+  return row?.count ?? 0
+}
+
 export type RunDeliveryMethods = {
   requireCurrentConsumer: typeof requireCurrentConsumer
   getOrCreateRunDelivery: typeof getOrCreateRunDelivery
@@ -141,6 +154,7 @@ export type RunDeliveryMethods = {
   getRunMailboxHistory: typeof getRunMailboxHistory
   getUnreadRunMailbox: typeof getUnreadRunMailbox
   hasOutstandingRunDelivery: typeof hasOutstandingRunDelivery
+  countUndeliveredRunMailbox: typeof countUndeliveredRunMailbox
 }
 
 export function attachRunDelivery(ctor: { prototype: object }): void {
@@ -151,6 +165,7 @@ export function attachRunDelivery(ctor: { prototype: object }): void {
     acknowledgeRunDelivery,
     getRunMailboxHistory,
     getUnreadRunMailbox,
-    hasOutstandingRunDelivery
+    hasOutstandingRunDelivery,
+    countUndeliveredRunMailbox
   })
 }
