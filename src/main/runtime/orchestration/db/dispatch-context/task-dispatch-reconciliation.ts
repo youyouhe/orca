@@ -1,6 +1,7 @@
 import type { DispatchContextRow } from '../orchestration-records'
 import type { OrchestrationDb } from '../orchestration-db'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
+import { blockPendingDependentsOfFailedTask } from '../tasks/failed-dependency-propagation'
 
 export function getActiveDispatchForTask(
   db: OrchestrationDb,
@@ -78,4 +79,7 @@ export function settleTaskAfterLostWorker(
     to,
     projection: { completed_at: to === 'failed' ? new Date().toISOString() : null }
   })
+  if (to === 'failed') {
+    blockPendingDependentsOfFailedTask(db.db, taskId)
+  }
 }

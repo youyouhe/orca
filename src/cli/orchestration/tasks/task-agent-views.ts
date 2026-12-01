@@ -13,6 +13,9 @@ export type TaskListResult = {
     deps?: string
     parent_id?: string | null
     result?: string | null
+    /** Direct dependencies already failed: why this Task cannot run. */
+    blocked_by?: string[]
+    pending_gate?: { id: string; age_ms: number }
   }[]
   count: number
   runId?: string
@@ -56,7 +59,11 @@ export const TASK_LIST_VIEW: OrchestrationAgentView<TaskListResult, Record<strin
       deps: task.deps && task.deps !== '[]' ? task.deps : undefined,
       parentId: task.parent_id ?? undefined,
       dispatchId: task.dispatch_id ?? undefined,
-      assignee: task.assignee_handle ?? undefined
+      assignee: task.assignee_handle ?? undefined,
+      blockedBy: task.blocked_by?.length ? task.blocked_by : undefined,
+      pendingGate: task.pending_gate
+        ? { id: task.pending_gate.id, ageMs: task.pending_gate.age_ms }
+        : undefined
     })),
     runId: r.runId,
     legacyReadOnly: r.legacyReadOnly || undefined

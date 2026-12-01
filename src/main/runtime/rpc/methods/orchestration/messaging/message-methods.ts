@@ -3,6 +3,7 @@ import { defineOrchestrationMethod } from '../access/orchestration-method-access
 import { inspectedRunAccess, taskCreateAccess, taskUpdateAccess } from '../access/run-access-rules'
 import type { TaskStatus } from '../../../../orchestration/db/orchestration-records'
 import { exposeUtcTimestamp } from '../../../../orchestration/db/utc-timestamp'
+import { failedDependencyIds } from '../../../../orchestration/db/tasks/failed-dependency-propagation'
 import { abbreviateOrchestrationTasks } from '../../../../../../shared/orchestration/orchestration-task-summary'
 import { orchestrationCallerIdentity } from '../runs/run-scope'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
@@ -110,12 +111,38 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
         ready: params.ready,
         runId: run.id
       })
+      const now = Date.now()
+      const pendingGates = new Map(
+        db
+          .listGates({ status: 'pending' })
+          .filter((gate) => gate.run_id === run.id)
+          .map(
+            (gate) =>
+              [
+                gate.task_id,
+                {
+                  id: gate.id,
+                  age_ms: Math.max(
+                    0,
+                    now - (Date.parse(exposeUtcTimestamp(gate.created_at) ?? '') || now)
+                  )
+                }
+              ] as const
+          )
+      )
       const tasks = joined.map((row) => {
         const { assignee_handle, dispatch_id, ...base } = row
-        if (base.status === 'dispatched') {
-          return { ...base, assignee_handle, dispatch_id }
+        const failed = failedDependencyIds(db.db, base.deps)
+        const pendingGate = pendingGates.get(base.id)
+        const enriched = {
+          ...base,
+          ...(failed.length > 0 ? { blocked_by: failed } : {}),
+          ...(pendingGate ? { pending_gate: pendingGate } : {})
         }
-        return base
+        if (base.status === 'dispatched') {
+          return { ...enriched, assignee_handle, dispatch_id }
+        }
+        return enriched
       })
       return {
         runId: run.id,

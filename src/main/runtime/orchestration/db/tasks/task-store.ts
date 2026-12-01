@@ -6,6 +6,7 @@ import type { TaskRuntimeLineageRow } from '../run-list-page'
 import type { OrchestrationDb } from '../orchestration-db'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { selectColumns, TASK_COLUMNS } from '../row-column-lists'
+import { failedDependencyIds } from './failed-dependency-propagation'
 
 export function createTask(
   this: OrchestrationDb,
@@ -56,14 +57,22 @@ export function createTask(
          task_title, display_name, spec, status, deps
        ) VALUES (
          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-         CASE WHEN EXISTS (
-           SELECT 1
-           FROM json_each(?) requested
-           LEFT JOIN tasks dependency ON dependency.id = requested.value
-           WHERE dependency.id IS NULL
-              OR dependency.run_id <> ?
-              OR dependency.status <> 'completed'
-         ) THEN 'pending' ELSE 'ready' END,
+         CASE
+           WHEN EXISTS (
+             SELECT 1
+             FROM json_each(?) requested
+             JOIN tasks dependency ON dependency.id = requested.value
+             WHERE dependency.status = 'failed'
+           ) THEN 'blocked'
+           WHEN EXISTS (
+             SELECT 1
+             FROM json_each(?) requested
+             LEFT JOIN tasks dependency ON dependency.id = requested.value
+             WHERE dependency.id IS NULL
+                OR dependency.run_id <> ?
+                OR dependency.status <> 'completed'
+           ) THEN 'pending'
+           ELSE 'ready' END,
          ?
        )`
     )
@@ -79,10 +88,23 @@ export function createTask(
       display.displayName || null,
       task.spec,
       depsJson,
+      depsJson,
       runId,
       depsJson
     )
-  return this.db.prepare(`SELECT ${TASK_COLUMN_LIST} FROM tasks WHERE id = ?`).get(id) as TaskRow
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: TASK_COLUMN_LIST selects exactly the TaskRow columns for the id just inserted.
+  const created = this.db
+    .prepare(`SELECT ${TASK_COLUMN_LIST} FROM tasks WHERE id = ?`)
+    .get(id) as TaskRow
+  if (created.status === 'blocked') {
+    const failed = failedDependencyIds(this.db, depsJson)
+    if (failed.length > 0) {
+      const result = `Blocked by failed dependency ${failed.join(', ')}.`
+      this.db.prepare('UPDATE tasks SET result = ? WHERE id = ? AND result IS NULL').run(result, id)
+      created.result = result
+    }
+  }
+  return created
 }
 
 // Explicit projections make hot task lookups and coordinator polls cacheable.

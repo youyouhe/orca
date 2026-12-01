@@ -57,7 +57,14 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
       ? runScopedSessionCaller(flags)
       : await resolveCoordinatorTerminalHandle(flags, cwd, client)
     const result = await client.call<{
-      gates: { id: string; task_id: string; question: string; options?: string; status: string }[]
+      gates: {
+        id: string
+        task_id: string
+        question: string
+        options?: string
+        status: string
+        age_ms?: number
+      }[]
       count: number
       runId?: string
     }>('orchestration.gateList', {
@@ -75,7 +82,8 @@ export const ORCHESTRATION_GATE_HANDLERS: Record<string, CommandHandler> = {
             taskId: gate.task_id,
             status: gate.status,
             question: gate.question,
-            options: gate.options && gate.options !== '[]' ? gate.options : undefined
+            options: gate.options && gate.options !== '[]' ? gate.options : undefined,
+            ageMs: gate.age_ms
           })),
           runId: value.runId
         })
