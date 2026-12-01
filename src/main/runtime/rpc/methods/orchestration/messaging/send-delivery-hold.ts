@@ -7,6 +7,7 @@ import {
   readMailboxDeliveryHold
 } from '../../../../orchestration/mailbox/delivery-hold/mailbox-delivery-hold'
 import type { SendRecipientWarning } from './recipient-routing'
+import { unattendedRunRecipientWarning } from './run-mailbox-attendance'
 
 /** The receipt line for mail the delivery gate would hold right now; null when it would deliver.
  *  Never throws: the mail is already stored, so a failed read must not fail the send. */
@@ -77,11 +78,16 @@ export async function withDeliveryHoldWarning<T>(
     takenByWaiter || isLifecycleRejection(sent)
       ? null
       : await sendDeliveryHoldWarning(runtime, db, recipient)
-  if (!held || typeof sent !== 'object' || sent === null) {
+  const warning =
+    held ??
+    (takenByWaiter || isLifecycleRejection(sent)
+      ? null
+      : await unattendedRunRecipientWarning(runtime, db, recipient))
+  if (!warning || typeof sent !== 'object' || sent === null) {
     return sent
   }
   const prior = 'warnings' in sent && Array.isArray(sent.warnings) ? sent.warnings : []
-  return { ...sent, warnings: [...prior, held] }
+  return { ...sent, warnings: [...prior, warning] }
 }
 
 // A refused lifecycle message is stored as a status rejection the receipt already reports; it is not

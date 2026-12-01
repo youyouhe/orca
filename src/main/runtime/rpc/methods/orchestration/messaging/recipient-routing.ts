@@ -210,6 +210,7 @@ export type SendRecipientWarning = {
     | 'recipient_run_mismatch'
     | 'recipient_delivery_held'
     | 'recipient_delivery_unknown'
+    | 'recipient_unattended'
     | 'stale_task_id'
     | 'files_not_sent'
   recipient: string
