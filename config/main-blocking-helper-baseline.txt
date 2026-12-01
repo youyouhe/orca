@@ -1163,6 +1163,7 @@
 11 src/main/runtime/orchestration/db/orchestration-db.ts
 1 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 6 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
+1 src/main/runtime/orchestration/db/remote-owned/remote-placement-reservation-release.ts # 启动+每分钟维护扫描,低频,沿用 orchestration DB 既有同步写模式;协调者签准
 16 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
 10 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
 4 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
