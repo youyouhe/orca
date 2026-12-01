@@ -10,9 +10,11 @@ import { existsSync } from 'node:fs'
 import { structuredMailboxCustody } from '../mailbox/routing/structured-session-mail-target'
 import { closeOrphanedTerminalApprovals } from '../workers/approvals/terminal-approval-orphans'
 import { OrcaRuntimeWithAutomationApiOperations } from '../../workspaces/persisted-surfaces/automation-api-operations'
+import { onStructuredAgentSessionHostChanged } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 
 export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWithAutomationApiOperations {
   private orchestrationDbMaintenance: OrchestrationDbMaintenance | undefined
+  private stopStructuredHostMailRedrive: (() => void) | null = null
 
   abstract ensureOrchestrationFederationRelay(
     runId?: string,
@@ -54,6 +56,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
       this.orchestrationDbMaintenance.start()
       this.bindMailHandBack(this._orchestrationDb)
       this.bindCrewChanges(this._orchestrationDb)
+      this.bindStructuredHostMailRedrive(this._orchestrationDb)
       this.ensureOrchestrationFederationRelay()
       this.scheduleRestoredMessageRepoints()
       this.bindWorkerTerminalAutoRelease(this._orchestrationDb)
@@ -81,6 +84,7 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
     this._orchestrationDb = db
     this.bindMailHandBack(db)
     this.bindCrewChanges(db)
+    this.bindStructuredHostMailRedrive(db)
     this.ensureOrchestrationFederationRelay()
     this.scheduleRestoredMessageRepoints()
     this.bindWorkerTerminalAutoRelease(db)
@@ -93,6 +97,23 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
       this.orchestrationMailboxDeliveryTarget.reachesOpenTerminal(handle) ||
       structuredMailboxCustody(handle, this._orchestrationDb) !== 'elsewhere'
     )
+  }
+
+  /** A host installed after the database opened can verify custody the first repoint could not. */
+  private bindStructuredHostMailRedrive(db: OrchestrationDb): void {
+    this.stopStructuredHostMailRedrive?.()
+    const stop = onStructuredAgentSessionHostChanged(() => {
+      if (this._orchestrationDb === db) {
+        this.scheduleRestoredMessageRepoints()
+      }
+    })
+    this.stopStructuredHostMailRedrive = stop
+    db.onClose(() => {
+      if (this.stopStructuredHostMailRedrive === stop) {
+        this.stopStructuredHostMailRedrive = null
+      }
+      stop()
+    })
   }
 
   private bindMailHandBack(db: OrchestrationDb): void {
