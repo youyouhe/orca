@@ -2,6 +2,7 @@
 
 import type { AgentSessionConversationView } from '../../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { peekOpenedAgentSessionRecordStore } from '../../../agent-session/records/agent-session-record-store-slot'
 import {
   structuredAgentSessionPaneKey,
   structuredAgentSessionTabId
@@ -41,9 +42,10 @@ export type AgentSessionRecordReader = {
   providerAliasOwner?: (nativeId: string) => string | null
 }
 
-/** Null until the agent-session host is installed; callers that must see records ensure it first. */
+/** Falls back to the already-open store: launch admission opens it before the host, and custody
+ *  read as unverifiable would silently drop mail until that host installs. */
 export function readAgentSessionRecordStore(): AgentSessionRecordReader | null {
-  const store = getStructuredAgentSessionHost()?.deps.store
+  const store = getStructuredAgentSessionHost()?.deps.store ?? peekOpenedAgentSessionRecordStore()
   return store ? conversationRecordReader(store) : null
 }
 
