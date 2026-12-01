@@ -16,6 +16,8 @@ export type BotChatRow = {
   closed: boolean
   /** Why a closed chat takes no mail; absent while it takes mail, and from an older host. */
   reason?: BotChatUnreachable
+  /** Mail still queued in this chat's Run mailboxes, undelivered; absent from an older host. */
+  pending?: number
 }
 
 /** Why one of a bot's chats takes no mail, from the delivery check's own refusal. */

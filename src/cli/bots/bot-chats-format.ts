@@ -9,6 +9,7 @@ export type BotChatsResult = { bot: string; chats: BotChatRow[] }
 function formatChat(chat: BotChatRow, address: string, now: number): string {
   const active = ago(chat.lastActivityAt, now)
   const title = oneLine(chat.title)
+  const pending = chat.pending ?? 0
   const name = chat.closed
     ? `earlier chat, closed (takes no mail)${title ? `  ${JSON.stringify(title)}` : ''}`
     : chat.home
@@ -23,6 +24,7 @@ function formatChat(chat: BotChatRow, address: string, now: number): string {
       `${BOT_CHAT_ID_PREFIX}${chat.id}`,
       name,
       ...(active ? [`active ${active}`] : []),
+      ...(pending > 0 ? [`pending=${pending}`] : []),
       ...(chat.self ? ['(this chat)'] : []),
       ...(chat.home && !chat.closed ? [`<- where --to ${address} lands`] : [])
     ].join('  '),
@@ -36,8 +38,12 @@ export function formatBotChats(result: BotChatsResult, now = Date.now()): string
     return `${result.bot} has no chat that takes mail.`
   }
   const address = botAddressArgument(result.bot)
+  // Mail waiting in a chat's Run mailbox is why its owner sees no reply, so show them first.
+  const chats = [...result.chats].sort(
+    (a, b) => (b.pending ?? 0) - (a.pending ?? 0) || b.lastActivityAt - a.lastActivityAt
+  )
   return [
-    ...result.chats.map((chat) => formatChat(chat, address, now)),
+    ...chats.map((chat) => formatChat(chat, address, now)),
     [
       "Titles only help match your owner's words; if more than one chat fits, ask them which.",
       `Ask one: orca orchestration send --to ${address} --chat <id> --type question|handoff --subject "<text>"`

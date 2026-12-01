@@ -190,6 +190,7 @@ export function listBotChats(
   return listBotChatsWith(
     createStructuredSessionReachContext(store, db),
     store,
+    db,
     bot,
     callerSessionId,
     backgroundRuns
@@ -201,6 +202,7 @@ export function listBotChats(
 export function listBotChatsWith(
   context: StructuredSessionReachContext,
   store: AgentSessionRecordReader,
+  db: OrchestrationDb,
   bot: Pick<Bot, 'folderWorkspaceId' | 'chatSessionId'>,
   callerSessionId: string | null,
   backgroundRuns: BotBackgroundRuns
@@ -233,9 +235,54 @@ export function listBotChatsWith(
           ...row,
           self: row.id === self,
           closed: refusal !== null,
-          ...(refusal ? { reason: refusal.unreachable ?? 'unverifiable' } : {})
+          ...(refusal ? { reason: refusal.unreachable ?? 'unverifiable' } : {}),
+          pending: undeliveredRunMail(db, [row.id, record.sessionId])
         }
       ]
     })
     .sort((a, b) => b.lastActivityAt - a.lastActivityAt)
+}
+
+/** Mail queued in the Run mailboxes a chat coordinates, by its root and its live session. */
+function undeliveredRunMail(db: OrchestrationDb, sessionIds: readonly string[]): number {
+  const counted = new Set<string>()
+  let pending = 0
+  for (const sessionId of new Set(sessionIds)) {
+    if (!isOrcaSessionId(sessionId)) {
+      continue
+    }
+    for (const run of db.runsBoundToCoordinator({
+      orcaSessionId: sessionId,
+      paneKey: null,
+      terminalHandle: null
+    })) {
+      if (!counted.has(run.id)) {
+        counted.add(run.id)
+        pending += db.countUndeliveredRunMailbox(run.id)
+      }
+    }
+  }
+  return pending
+}
+
+/** Bots with mail still queued in their chats' Run mailboxes, for `orca status`. */
+export async function botMailPending(
+  runtime: Pick<
+    OrcaRuntimeService,
+    'bots' | 'ensureStructuredAgentSessionHost' | 'getOrchestrationDb' | 'lookAround'
+  >
+): Promise<{ bots: number; messages: number }> {
+  let bots = 0
+  let messages = 0
+  for (const bot of runtime.bots.list()) {
+    const pending = (await readBotChats(runtime, bot, null, true)).reduce(
+      (sum, chat) => sum + (chat.pending ?? 0),
+      0
+    )
+    if (pending > 0) {
+      bots += 1
+      messages += pending
+    }
+  }
+  return { bots, messages }
 }
