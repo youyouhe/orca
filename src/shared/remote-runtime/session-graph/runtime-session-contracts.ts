@@ -97,6 +97,8 @@ export type RuntimeStatus = {
   terminalWindowsShell?: string | null
   deviceScope?: DeviceScope
   floatingWorkspaceEnabled?: boolean
+  /** Bots with mail queued in their chats' Run mailboxes; absent when none is waiting. */
+  botMailPending?: { bots: number; messages: number }
   // COMPAT(runtimeStatusMobileAliases): added 2026-05-15 for older mobile builds.
   protocolVersion?: number
   minCompatibleMobileVersion?: number
@@ -130,6 +132,8 @@ export type CliStatusResult = {
   graph: {
     state: RuntimeGraphStatus | 'not_running' | 'starting'
   }
+  /** Bots with mail queued in their chats' Run mailboxes; absent when none is waiting. */
+  botMailPending?: { bots: number; messages: number }
   /** This process's Orca session ID when it runs as an Orca session; see `CliStatusCaller`. */
   caller?: CliStatusCaller
 }

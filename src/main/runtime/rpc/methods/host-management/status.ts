@@ -4,6 +4,7 @@ import { getPublishedHostDescriptor } from '../../../hosts/platform-probe/host-d
 import { StatusGetParams } from '../../../../../shared/rpc-contract/host-management/status-params'
 import { readHostMachineWithin } from '../../../hosts/platform-probe/runtime-host-machine'
 import { MACHINE_NAME_PUBLISH_WAIT_MS } from '../../../hosts/platform-probe/runtime-machine-name'
+import { botMailPending } from '../bots-chats'
 
 export const STATUS_METHODS = [
   defineMethod({
@@ -23,8 +24,11 @@ export const STATUS_METHODS = [
       ])
       const snapshot = getRemoteServerUpdaterSnapshot(runtime.getRuntimeId())
       const hostDescriptor = getPublishedHostDescriptor(runtime.getRuntimeId())
+      // Read-only signal for `orca status`; a failed read must not fail the status probe.
+      const pending = await botMailPending(runtime).catch(() => null)
       return {
         ...runtime.getStatus(),
+        ...(pending && pending.messages > 0 ? { botMailPending: pending } : {}),
         ...(hostDescriptor ? { hostDescriptor } : {}),
         ...(hostMachine ? { hostMachine } : {}),
         ...(pairedDeviceId ? { pairedDeviceId } : {}),

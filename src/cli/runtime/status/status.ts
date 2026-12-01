@@ -124,7 +124,8 @@ function projectConnectedStatus(
     },
     graph: {
       state: graphState
-    }
+    },
+    ...(response.result.botMailPending ? { botMailPending: response.result.botMailPending } : {})
   })
 }
 

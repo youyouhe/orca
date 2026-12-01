@@ -14,6 +14,11 @@ export function formatCliStatus(status: CliStatusResult): string {
     `runtimeConnectionState: ${status.runtime.connectionState ?? 'unknown'}`,
     `runtimeId: ${status.runtime.runtimeId ?? 'none'}`,
     `graphState: ${status.graph.state}`,
+    ...(status.botMailPending
+      ? [
+          `botMailPending: ${status.botMailPending.bots} bot(s), ${status.botMailPending.messages} message(s)`
+        ]
+      : []),
     ...(status.runtime.degradations ?? []).map((degradation) => `degraded: ${degradation.message}`),
     ...(status.caller === undefined ? [] : [`orcaSessionId: ${formatStatusCaller(status.caller)}`])
   ].join('\n')
