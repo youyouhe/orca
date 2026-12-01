@@ -43,6 +43,12 @@ export abstract class RuntimeOrchestrationDatabaseAccess extends OrcaRuntimeWith
           isLiveHandle: (handle) => this.isLiveOrchestrationHandle(handle),
           isLivePane: (paneKey) => this.hasLiveTerminalForPaneKey(paneKey),
           waitedMailboxes: () => this.messageWaiters.map.keys()
+        },
+        {
+          currentRuntimeEpoch: () => this.getRuntimeId(),
+          staleWorkerAfterMs: durationFromEnv('ORCA_ORCHESTRATION_STALE_WORKER_MS'),
+          gateTimeoutMs: durationFromEnv('ORCA_ORCHESTRATION_GATE_TIMEOUT_MS'),
+          notify: (handle, messageType) => this.notifyMessageArrived(handle, messageType)
         }
       )
       this.orchestrationDbMaintenance.start()
@@ -133,4 +139,10 @@ function isReleasedChatReadable(db: OrchestrationDb, dispatchId: string): boolea
   // From the row, not the identity registry: released workers must stay unregistered.
   const identity = row ? structuredWorkerIdentityFromRow(row) : null
   return identity !== null && structuredWorkerSession(identity).kind === 'here'
+}
+
+/** A positive millisecond interval from the environment; unset or malformed keeps the default. */
+function durationFromEnv(name: string): number | undefined {
+  const value = Number(process.env[name])
+  return Number.isFinite(value) && value > 0 ? value : undefined
 }

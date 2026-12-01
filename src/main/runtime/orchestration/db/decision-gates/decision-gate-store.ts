@@ -137,7 +137,7 @@ export function timeoutGate(this: OrchestrationDb, gateId: string): DecisionGate
   this.db
     .prepare(
       // A late timeout must not overwrite an already resolved gate.
-      "UPDATE decision_gates SET status = 'timeout', resolved_at = datetime('now') WHERE id = ? AND status = 'pending'"
+      "UPDATE decision_gates SET status = 'timeout', resolution = COALESCE(resolution, 'timeout'), resolved_at = datetime('now') WHERE id = ? AND status = 'pending'"
     )
     .run(gateId)
   return this.db.prepare('SELECT * FROM decision_gates WHERE id = ?').get(gateId) as

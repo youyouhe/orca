@@ -8,6 +8,11 @@ import {
   listRetiredRunCandidates
 } from './settled-run-retention'
 import { retireSettledRun, type RunPartyLiveness } from './settled-run-retirement'
+import {
+  DEFAULT_STALE_WORKER_DISPATCH_AGE_MS,
+  sweepStaleWorkerDispatches
+} from './stale-worker-dispatch-sweep'
+import { DEFAULT_DECISION_GATE_TIMEOUT_MS, sweepTimedOutDecisionGates } from './decision-gate-sweep'
 
 const MINUTE = 60_000
 const PRUNE_INTERVAL_MS = 60 * MINUTE
@@ -17,6 +22,15 @@ const EXPIRED_ROWS_PER_STEP = 256
 // Bound each minute's reclaim, as the chat journal does.
 const RECLAIM_PAGES_PER_PASS = 1024
 const RECLAIM_PAGES_PER_STEP = 16
+
+export type OrchestrationDbMaintenanceOptions = {
+  /** This runtime's own epoch; scoping to it keeps a live start or stop out of the stale sweep. */
+  currentRuntimeEpoch?: () => string
+  staleWorkerAfterMs?: number
+  gateTimeoutMs?: number
+  notify?: (handle: string, messageType: string) => void
+  clock?: () => number
+}
 
 /** Prunes settled internal history every hour and returns free pages, at a tenth of the thread. */
 export class OrchestrationDbMaintenance {
@@ -28,11 +42,14 @@ export class OrchestrationDbMaintenance {
   constructor(
     private readonly orchestrationDb: OrchestrationDb,
     private readonly chatIsReadable: (dispatchId: string) => boolean,
-    private readonly runPartyLiveness: RunPartyLiveness
+    private readonly runPartyLiveness: RunPartyLiveness,
+    private readonly options: OrchestrationDbMaintenanceOptions = {}
   ) {}
 
   start(): void {
     this.restoreCheckpoints ??= checkpointOffMainThread(this.orchestrationDb)
+    // A previous runtime's undecided workers and gates must not wait a full maintenance interval.
+    this.sweepUndrivenState()
     this.arm()
   }
 
@@ -62,6 +79,7 @@ export class OrchestrationDbMaintenance {
   }
 
   private async pass(): Promise<void> {
+    this.sweepUndrivenState()
     if (this.pruneIsDue() && !(await this.prune())) {
       return
     }
@@ -148,6 +166,29 @@ export class OrchestrationDbMaintenance {
       }
     }
     return true
+  }
+
+  private sweepUndrivenState(): void {
+    try {
+      const currentRuntimeEpoch = this.options.currentRuntimeEpoch?.()
+      if (currentRuntimeEpoch) {
+        sweepStaleWorkerDispatches(this.orchestrationDb, {
+          currentRuntimeEpoch,
+          staleAfterMs: this.options.staleWorkerAfterMs ?? DEFAULT_STALE_WORKER_DISPATCH_AGE_MS,
+          now: this.options.clock?.(),
+          notify: this.options.notify
+        })
+      }
+      sweepTimedOutDecisionGates(this.orchestrationDb, {
+        timeoutMs: this.options.gateTimeoutMs ?? DEFAULT_DECISION_GATE_TIMEOUT_MS,
+        now: this.options.clock?.(),
+        notify: this.options.notify
+      })
+    } catch (error) {
+      if (!this.stopped.signal.aborted) {
+        console.warn('[orchestration] sweeping undriven state failed', error)
+      }
+    }
   }
 
   private pruneIsDue(): boolean {
