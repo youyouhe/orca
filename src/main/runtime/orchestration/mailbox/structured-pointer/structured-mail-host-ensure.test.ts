@@ -3,10 +3,9 @@ import { testOrcaSessionId } from '../../../../../shared/agent-session/identity/
 import { setStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { AGENT_SESSION_NOT_ATTACHED } from '../../../../native-chat/agent-session-wire/operations/structured-agent-session-mutation-refusals'
 import { OrchestrationDb } from '../../db/orchestration-db'
+import { selectOwnedMail } from '../../structured-mail-owner-narrowing'
 import { createStructuredMailboxPointerHost } from './structured-mailbox-pointer-host'
 import { setStructuredMailHostEnsure } from './structured-mail-host-ensure'
-import { OrchestrationStructuredMailboxPointerDelivery } from './structured-mailbox-pointer-delivery'
-import type { StructuredMailboxPointerHost } from './structured-mailbox-pointer-host-contract'
 
 const CHAT = testOrcaSessionId('8a4d4c55-1f7e-4c55-9d43-1b1a8c3c0a20')
 
@@ -90,7 +89,7 @@ describe('installing a chat host on the delivery edge', () => {
     expect(retriedSends).toHaveLength(1)
   })
 
-  it('does not hand held mail to a chat', async () => {
+  it('does not select held mail for a chat', () => {
     const db = new OrchestrationDb(':memory:')
     try {
       const run = db.createRun({
@@ -107,34 +106,19 @@ describe('installing a chat host on the delivery edge', () => {
         subject: 'wait',
         type: 'handoff'
       })
-      const sends: unknown[] = []
-      const lane = new OrchestrationStructuredMailboxPointerDelivery<{
-        typeFilter: string[] | undefined
-      }>({
-        getDb: () => db,
-        getMessageWaiters: () => undefined,
-        resolveStructuredTarget: () => ({ sessionId: CHAT, dispatchId: null }),
-        getCliCommand: () => 'orca-dev',
-        senderSnapshot: () => ({ name: 'asker', agent: 'claude' }),
-        host: {
-          send: async () => {
-            sends.push('send')
-            return { kind: 'queued' }
-          },
-          observe: async () => ({ kind: 'accepted' }),
-          wakeQueue: () => {},
-          withdraw: async () => ({ kind: 'unreadable' }),
-          currentFence: () => 1,
-          watchJournal: () => () => {},
-          mailHeld: () => true
-        } satisfies StructuredMailboxPointerHost
-      })
 
-      lane.deliverForHandle(mailbox)
-      // The lane delivers on its own microtasks; a held chat must still never reach send.
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      const selected = selectOwnedMail(
+        { host: { mailHeld: () => true }, getMessageWaiters: () => undefined },
+        {
+          db,
+          mailboxHandle: mailbox,
+          reservedTypes: undefined,
+          sessionId: CHAT,
+          offerable: () => true
+        }
+      )
 
-      expect(sends).toEqual([])
+      expect(selected).toEqual([])
       expect(db.getStructuredMailSends(mailbox)).toEqual([])
       expect(db.getMessageById(message.id)?.read).toBe(0)
     } finally {

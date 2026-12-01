@@ -5,6 +5,8 @@ import { OrchestrationMailboxNotificationCoordinator } from './mailbox-notificat
 import { setStructuredMailHostEnsure } from '../structured-pointer/structured-mail-host-ensure'
 import type { OrchestrationStructuredMailboxPointerDelivery } from '../structured-pointer/structured-mailbox-pointer-delivery'
 
+type Lane = OrchestrationStructuredMailboxPointerDelivery<{ typeFilter: string[] | undefined }>
+
 const CHAT = testOrcaSessionId('8a4d4c55-1f7e-4c55-9d43-1b1a8c3c0a30')
 
 afterEach(() => setStructuredMailHostEnsure(null))
@@ -14,13 +16,12 @@ function coordinator(
   structured: { deliverForHandle: (handle: string) => boolean }
 ) {
   return new OrchestrationMailboxNotificationCoordinator<{ typeFilter: string[] | undefined }>({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: deliverForHandle never reads the owner; only terminal delivery does.
     mailboxOwner: {} as never,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: deliverForHandle never falls back to the PTY lane once the structured lane owns the mail.
     pointerDelivery: { deliverForHandle: vi.fn() } as never,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: this test drives only the lane's delivery answer.
-    structuredPointerDelivery:
-      structured as unknown as OrchestrationStructuredMailboxPointerDelivery<{
-        typeFilter: string[] | undefined
-      }>,
+    structuredPointerDelivery: structured as unknown as Lane,
     getDb: () => db,
     getTerminalForHandle: () => null,
     getPaneKeyForHandle: () => undefined,
