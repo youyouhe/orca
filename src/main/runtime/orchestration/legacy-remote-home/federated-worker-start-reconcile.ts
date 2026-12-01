@@ -11,6 +11,7 @@ import {
   rollbackLifecycleWriteTransaction,
   transitionLifecycleWithDb
 } from '../db/lifecycle-transition'
+import { blockPendingDependentsOfFailedTask } from '../db/tasks/failed-dependency-propagation'
 
 export function reconcileFederatedWorkerStart(
   this: OrchestrationDb,
@@ -143,6 +144,7 @@ export function reconcileFederatedWorkerStart(
           to: 'failed',
           projection: { completed_at: new Date().toISOString() }
         })
+        blockPendingDependentsOfFailedTask(this.db, dispatch.task_id)
       }
       this.closeQuestionsForDispatch(params.dispatchId)
     }

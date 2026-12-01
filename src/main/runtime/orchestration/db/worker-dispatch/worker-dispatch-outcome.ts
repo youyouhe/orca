@@ -7,6 +7,7 @@ import { DISPATCH_CIRCUIT_BREAK_FAILURES } from '../dispatch-context/dispatch-ci
 import { mergeWorkerLaunchObservation } from '../../workers/launch/worker-launch-observation'
 import { WORKER_DISPATCH_COLUMN_LIST } from '../row-column-lists'
 import { resumeTaskBlockedByUnknownStart } from '../dispatch-context/task-dispatch-reconciliation'
+import { blockPendingDependentsOfFailedTask } from '../tasks/failed-dependency-propagation'
 
 export function retainWorkerLaunchObservation(
   this: OrchestrationDb,
@@ -76,7 +77,8 @@ export function failWorkerStart(
   this: OrchestrationDb,
   dispatchId: string,
   stage: string,
-  reason: string
+  reason: string,
+  from: 'starting' | 'start_unknown' = 'starting'
 ): WorkerDispatchRow {
   const ownsTransaction = !this.db.isTransaction
   if (ownsTransaction) {
@@ -85,8 +87,8 @@ export function failWorkerStart(
   try {
     const dispatch = this.getDispatchContextById(dispatchId)
     const worker = this.getWorkerDispatch(dispatchId)
-    if (!dispatch || !worker || worker.state !== 'starting') {
-      throw new OrchestrationError('dispatch_inactive', `Dispatch ${dispatchId} is not starting.`)
+    if (!dispatch || !worker || worker.state !== from) {
+      throw new OrchestrationError('dispatch_inactive', `Dispatch ${dispatchId} is not ${from}.`)
     }
     const now = new Date().toISOString()
     // A start that never ran counts toward the breaker, or a retry loop of failed starts never ends.
@@ -106,7 +108,7 @@ export function failWorkerStart(
     transitionLifecycleWithDb(this.db, {
       entity: 'worker',
       id: dispatchId,
-      from: 'starting',
+      from,
       to: 'failed',
       projection: { stage, last_error: reason, updated_at: now }
     })
@@ -127,6 +129,7 @@ export function failWorkerStart(
         to: 'failed',
         projection: { completed_at: now }
       })
+      blockPendingDependentsOfFailedTask(this.db, dispatch.task_id)
     }
     this.closeQuestionsForDispatch(dispatchId)
     recordFailedStartDispatchIdentity(this, this.getWorkerDispatch(dispatchId) as WorkerDispatchRow)

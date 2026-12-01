@@ -3,6 +3,7 @@ import { OrchestrationError } from '../../orchestration-error'
 import { DISPATCH_CIRCUIT_BREAK_FAILURES } from './dispatch-circuit-breaker'
 import type { OrchestrationDb } from '../orchestration-db'
 import { getActiveDispatchForTask } from './task-dispatch-reconciliation'
+import { blockPendingDependentsOfFailedTask } from '../tasks/failed-dependency-propagation'
 import { DISPATCH_CONTEXT_COLUMN_LIST } from '../row-column-lists'
 import { settleWorkerForCompletedDispatch } from '../worker-dispatch/worker-dispatch-settlement'
 import {
@@ -206,6 +207,9 @@ export function failDispatch(
         to: taskStatus,
         projection: { completed_at: taskStatus === 'failed' ? new Date().toISOString() : null }
       })
+      if (taskStatus === 'failed') {
+        blockPendingDependentsOfFailedTask(this.db, ctx.task_id)
+      }
     }
     this.closeQuestionsForDispatch(ctxId)
     const updated = this.db.prepare('SELECT * FROM dispatch_contexts WHERE id = ?').get(ctxId) as

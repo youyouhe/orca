@@ -10,6 +10,7 @@ import {
   rollbackLifecycleWriteTransaction,
   transitionLifecycleWithDb
 } from '../lifecycle-transition'
+import { blockPendingDependentsOfFailedTask } from './failed-dependency-propagation'
 
 const UPDATE_TASK_STATUS_SAVEPOINT = 'update_task_status'
 
@@ -110,6 +111,9 @@ export function updateTaskStatus(
     }
     if (terminalStatus) {
       settleActiveDispatchesForTask(this, id, status, result)
+    }
+    if (status === 'failed') {
+      blockPendingDependentsOfFailedTask(this.db, id)
     }
     if (status === 'completed') {
       this.promoteReadyTasks(id)

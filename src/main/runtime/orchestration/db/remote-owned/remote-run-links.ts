@@ -9,6 +9,7 @@ import {
 import type { OrchestrationDb } from '../orchestration-db'
 import { writtenRow } from './written-row'
 import { escalateWorkerFailure } from '../../workers/reports/worker-failure-escalation'
+import { blockPendingDependentsOfFailedTask } from '../tasks/failed-dependency-propagation'
 
 export type RemoteRunLinkRow = {
   conversation_id: string
@@ -202,6 +203,7 @@ export function closeRemoteRunLink(
         to: 'failed',
         projection: { result, completed_at: now }
       })
+      blockPendingDependentsOfFailedTask(db.db, placement.task_id)
       // As a local worker's failure is: the Run's coordinator is told.
       const dispatchId = placement.dispatch_id ?? placement.task_id
       escalateWorkerFailure(
