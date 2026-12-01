@@ -24,6 +24,7 @@ function pendingBotIds(db: OrchestrationDb, runId: string): string[] {
        LEFT JOIN bot_request_outcomes o ON o.message_id = m.id
        WHERE m.to_handle = ? AND m.read = 0
          AND m.delivery_contract = 'current_delivery'
+         AND m.pointer_enter_pending = 0
          AND o.message_id IS NULL
          AND NOT EXISTS (SELECT 1 FROM structured_mail_sends s WHERE s.message_id = m.id)`
     )
@@ -83,6 +84,7 @@ export function repointStaleBotRunMail(
            LEFT JOIN bot_request_outcomes o ON o.message_id = m.id
            WHERE m.to_handle = ? AND m.read = 0
              AND m.delivery_contract = 'current_delivery'
+             AND m.pointer_enter_pending = 0
              AND o.message_id IS NULL
              AND r.to_bot_id = ?
              AND NOT EXISTS (SELECT 1 FROM structured_mail_sends s WHERE s.message_id = m.id)
