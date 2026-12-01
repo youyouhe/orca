@@ -100,4 +100,22 @@ describe('repointing a stale bot Run', () => {
       })
     ).toBeNull()
   })
+
+  it('does not revive a retired Run that has no coordinator binding', () => {
+    db = new OrchestrationDb(':memory:')
+    const retired = db.createRun({
+      objective: 'fleet work',
+      coordinatorHandle: null,
+      coordinatorPaneKey: null
+    })
+    chatRun()
+    handoff(retired.id)
+
+    expect(
+      repointStaleBotRunMail(db, retired.id, {
+        botChatSessionId: () => CHAT,
+        isTerminalLive: () => false
+      })
+    ).toBeNull()
+  })
 })
