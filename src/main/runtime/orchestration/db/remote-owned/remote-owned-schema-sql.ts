@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS remote_placements (
   -- Set when every send under request_key failed before leaving this Orca, so a cancel may retire
   -- the reservation; a resend clears it first.
   never_sent_at      TEXT,
+  -- This start created the Task, so a reservation that goes stale fails it rather than readying it again.
+  created_by_start   INTEGER NOT NULL DEFAULT 0,
   -- Who placed it, as a local Dispatch records its creator; each Dispatch adopted for it takes these.
   creator_orca_session_id TEXT,
   creator_pane_key   TEXT
