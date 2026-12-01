@@ -1147,15 +1147,16 @@
 1 src/main/runtime/orchestration/db/database-file-permissions.ts
 2 src/main/runtime/orchestration/db/decision-gates/decision-gate-store.ts
 8 src/main/runtime/orchestration/db/dispatch-context/attempt-task-settlement.ts
-19 src/main/runtime/orchestration/db/dispatch-context/dispatch-completion.ts
+20 src/main/runtime/orchestration/db/dispatch-context/dispatch-completion.ts # +1: one failure-path propagation call, alongside orchestration DB writes that were already synchronous
 3 src/main/runtime/orchestration/db/dispatch-context/dispatch-context-store.ts
-3 src/main/runtime/orchestration/db/dispatch-context/task-dispatch-reconciliation.ts # one Task unblock shared by a federated start and a local start seen only late, inside orchestration DB writes that were already synchronous
+4 src/main/runtime/orchestration/db/dispatch-context/task-dispatch-reconciliation.ts # one Task unblock shared by a federated start and a local start seen only late, inside orchestration DB writes that were already synchronous; +1: the same one-layer failure propagation
 10 src/main/runtime/orchestration/db/dispatch-context/worker-report-settlement.ts
 2 src/main/runtime/orchestration/db/lifecycle-transition.ts
 3 src/main/runtime/orchestration/db/lifecycle-write-transaction-runner.ts
 2 src/main/runtime/orchestration/db/maintenance/orchestration-db-maintenance.ts
 2 src/main/runtime/orchestration/db/maintenance/settled-run-retention.ts
 5 src/main/runtime/orchestration/db/maintenance/settled-run-retirement.ts
+1 src/main/runtime/orchestration/db/maintenance/stale-worker-dispatch-sweep.ts # one query per minute in the maintenance sweep, on the orchestration DB's existing synchronous main-process writes
 1 src/main/runtime/orchestration/db/messages/message-insert.ts
 3 src/main/runtime/orchestration/db/messages/structured-mail-send-store.ts
 2 src/main/runtime/orchestration/db/mutation-receipts/mutation-receipt-capacity.ts
@@ -1164,7 +1165,7 @@
 1 src/main/runtime/orchestration/db/remote-owned/remote-dispatch-records.ts
 6 src/main/runtime/orchestration/db/remote-owned/remote-owned-import.ts
 16 src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
-10 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts
+11 src/main/runtime/orchestration/db/remote-owned/remote-run-links.ts # +1: failure-path propagation when an unlinked Run fails its Task
 4 src/main/runtime/orchestration/db/reset/orchestration-reset.ts
 3 src/main/runtime/orchestration/db/reset/removed-orchestration-work-read.ts
 1 src/main/runtime/orchestration/db/runs/retired-coordinator-runs.ts # one savepoint when a deleted chat or an ended coordinator terminal retires its Runs, around orchestration DB writes that were already synchronous
@@ -1174,10 +1175,11 @@
 10 src/main/runtime/orchestration/db/schema/orchestration-schema-version-skew.ts
 1 src/main/runtime/orchestration/db/schema/structured-worker-orca-session-backfill.ts
 1 src/main/runtime/orchestration/db/schema/worker-dock-schema.ts # one backfill transaction when the worker dock tables are first installed at database open; later dock facts are written by triggers inside lifecycle statements that were already synchronous
-9 src/main/runtime/orchestration/db/tasks/task-status-transition.ts
-2 src/main/runtime/orchestration/db/tasks/task-store.ts
+1 src/main/runtime/orchestration/db/tasks/failed-dependency-propagation.ts # failure path only, alongside the orchestration DB's existing synchronous main-process writes; coordinator-approved baseline
+10 src/main/runtime/orchestration/db/tasks/task-status-transition.ts # +1: taskUpdate failure-path propagation
+4 src/main/runtime/orchestration/db/tasks/task-store.ts # +2: one failed-dependency read and its helper call on the orchestration DB task path
 5 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-abandon.ts
-12 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-outcome.ts # the same ready transaction lifts the Task block of a start seen only late, inside orchestration DB writes that were already synchronous
+13 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-outcome.ts # the same ready transaction lifts the Task block of a start seen only late, inside orchestration DB writes that were already synchronous; +1: failed-start propagation
 5 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-settlement.ts
 4 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-stage.ts
 6 src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
@@ -1194,7 +1196,7 @@
 1 src/main/runtime/orchestration/federation/remote-owned/remote-owned-calls.ts
 2 src/main/runtime/orchestration/federation/remote-owned/remote-owned-route.ts
 5 src/main/runtime/orchestration/federation/remote-owned/remote-owned-start.ts
-15 src/main/runtime/orchestration/legacy-remote-home/federated-worker-start-reconcile.ts
+16 src/main/runtime/orchestration/legacy-remote-home/federated-worker-start-reconcile.ts # +1: failed-start reconcile propagation
 1 src/main/runtime/orchestration/legacy-remote-home/legacy-remote-home-db-methods.ts
 5 src/main/runtime/orchestration/legacy-remote/federated-dispatch-observation-fence.ts
 1 src/main/runtime/orchestration/legacy-remote/federation-relay-enqueue.ts # its own transaction became savepoint-aware so a worker report and its record commit together; no new statements
@@ -1232,6 +1234,7 @@
 1 src/main/runtime/rpc/methods/orchestration/messaging/bot-request-outcome.ts # one savepoint per dropped question, around orchestration DB writes that were already synchronous, so the read and its take commit together
 2 src/main/runtime/rpc/methods/orchestration/messaging/bot-request-sender-notice.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
 1 src/main/runtime/rpc/methods/orchestration/messaging/check-mail-reconciliation.ts
+1 src/main/runtime/rpc/methods/orchestration/messaging/message-methods.ts # one task-list read on the orchestration DB's existing main-process path
 1 src/main/runtime/rpc/methods/orchestration/messaging/peer-mail-reply.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
 1 src/main/runtime/rpc/methods/orchestration/messaging/reply-method.ts # one savepoint around orchestration DB writes that were already synchronous, so an answer or notice and its mail commit together
 1 src/main/runtime/rpc/methods/orchestration/runs/runs.ts

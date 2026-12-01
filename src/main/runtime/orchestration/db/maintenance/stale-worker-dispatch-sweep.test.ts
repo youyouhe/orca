@@ -9,8 +9,8 @@ import {
   sweepStaleWorkerDispatches
 } from './stale-worker-dispatch-sweep'
 
-const MINUTE = 60_000
-const AGED = new Date(Date.now() - 20 * MINUTE).toISOString()
+const NOW = Date.parse('2026-01-01T00:20:00.000Z')
+const AGED = '2026-01-01T00:00:00.000Z'
 
 describe('stale worker Dispatch sweep', () => {
   let db: OrchestrationDb | undefined
@@ -46,7 +46,8 @@ describe('stale worker Dispatch sweep', () => {
 
     const swept = sweepStaleWorkerDispatches(db, {
       currentRuntimeEpoch: 'runtime_new',
-      staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS
+      staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS,
+      now: NOW
     })
 
     expect(swept).toEqual([
@@ -67,7 +68,8 @@ describe('stale worker Dispatch sweep', () => {
 
     const swept = sweepStaleWorkerDispatches(db, {
       currentRuntimeEpoch: 'runtime_new',
-      staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS
+      staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS,
+      now: NOW
     })
 
     expect(swept).toEqual([
@@ -89,7 +91,8 @@ describe('stale worker Dispatch sweep', () => {
     expect(
       sweepStaleWorkerDispatches(db, {
         currentRuntimeEpoch: 'runtime_new',
-        staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS
+        staleAfterMs: DEFAULT_STALE_WORKER_DISPATCH_AGE_MS,
+        now: NOW
       })
     ).toEqual([])
     expect(db.getWorkerDispatch(current.dispatchId)?.state).toBe('start_unknown')

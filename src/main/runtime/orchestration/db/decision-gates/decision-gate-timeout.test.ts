@@ -3,7 +3,8 @@ import { OrchestrationDb } from '../orchestration-db'
 import { sweepTimedOutDecisionGates } from '../maintenance/decision-gate-sweep'
 
 const MINUTE = 60_000
-const AGED = new Date(Date.now() - 20 * MINUTE).toISOString()
+const NOW = Date.parse('2026-01-01T00:20:00.000Z')
+const AGED = '2026-01-01T00:00:00.000Z'
 const PANE_LEAF = '11111111-1111-4111-8111-111111111111'
 
 describe('decision gate timeout', () => {
@@ -26,14 +27,14 @@ describe('decision gate timeout', () => {
     db.db.prepare('UPDATE decision_gates SET created_at = ? WHERE id = ?').run(AGED, gate.id)
     const notify = vi.fn()
 
-    const swept = sweepTimedOutDecisionGates(db, { timeoutMs: 10 * MINUTE, notify })
+    const swept = sweepTimedOutDecisionGates(db, { timeoutMs: 10 * MINUTE, now: NOW, notify })
 
     expect(swept.map((row) => row.id)).toEqual([gate.id])
     expect(db.getGate(gate.id)).toMatchObject({ status: 'timeout', resolution: 'timeout' })
     expect(db.getTask(task.id)?.status).toBe('ready')
     expect(db.getMessageById(`msg_orchestration_gate_timeout_${gate.id}`)).toBeDefined()
     expect(notify).toHaveBeenCalledTimes(1)
-    expect(sweepTimedOutDecisionGates(db, { timeoutMs: 10 * MINUTE, notify })).toEqual([])
+    expect(sweepTimedOutDecisionGates(db, { timeoutMs: 10 * MINUTE, now: NOW, notify })).toEqual([])
     expect(notify).toHaveBeenCalledTimes(1)
   })
 })
