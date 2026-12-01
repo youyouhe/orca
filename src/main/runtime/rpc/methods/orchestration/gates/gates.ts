@@ -1,6 +1,7 @@
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
 import { gateCreateAccess, gateResolveAccess, inspectedRunAccess } from '../access/run-access-rules'
 import type { GateStatus } from '../../../../orchestration/db/orchestration-records'
+import { exposeUtcTimestamp } from '../../../../orchestration/db/utc-timestamp'
 import { Coordinator } from '../../../../orchestration/coordinator/coordinator'
 import {
   GateCreateParams,
@@ -132,12 +133,17 @@ export const ORCHESTRATION_GATE_METHODS = [
     },
     handler: (params, { runtime }, { run }) => {
       const db = runtime.getOrchestrationDb()
+      const now = Date.now()
       const gates = db
         .listGates({
           taskId: params.task,
           status: params.status as GateStatus
         })
         .filter((gate) => gate.run_id === run.id)
+        .map((gate) => ({
+          ...gate,
+          age_ms: Math.max(0, now - (Date.parse(exposeUtcTimestamp(gate.created_at) ?? '') || now))
+        }))
       return { runId: run.id, gates, count: gates.length }
     }
   })
