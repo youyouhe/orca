@@ -45,6 +45,8 @@ export type WorkerShowResult = {
   /** The follow-up this worker's terminal went to. */
   handedOnTo?: string | null
   observation?: { agentWait?: { source: string; reason?: string } | null; reason?: string }
+  /** The peer host's own attachment row, next to this Orca's `worker` record. */
+  remoteAttachment?: { state: string; stage: string; lastError?: string | null }
   /** Present only for a worker a paired server runs, which this Orca's record answers. */
   server?: RemoteWorkerServer & { reachable?: boolean }
   lastReport?: string | null

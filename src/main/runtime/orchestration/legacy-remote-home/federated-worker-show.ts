@@ -104,6 +104,12 @@ export async function showFederatedWorker(args: {
   return {
     dispatch: exposeDispatchContext(db.getDispatchContextById(dispatchId) ?? args.dispatch),
     worker: exposeWorker(worker),
+    // The server's own row, next to this Orca's record above: both halves of a remote Dispatch.
+    remoteAttachment: {
+      state: attachment.state,
+      stage: attachment.stage,
+      lastError: attachment.last_error
+    },
     projection: projectFederatedFleetWorker({
       runtime,
       db,

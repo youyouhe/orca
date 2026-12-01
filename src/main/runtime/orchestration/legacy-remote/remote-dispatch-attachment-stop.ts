@@ -10,6 +10,14 @@ import { potentiallyLiveRemoteAttachmentSql } from '../db/federation/remote-atta
 import { REMOTE_DISPATCH_ATTACHMENT_COLUMN_LIST } from '../db/row-column-lists'
 import { refuseStopWhileKeptOpen } from '../db/worker-terminal/worker-terminal-user-keep'
 
+const ATTACHMENT_SETTLED_STATES = ['succeeded', 'failed', 'stopped', 'abandoned']
+/**
+ * The states a stop may (re)enter. `stopping` and `stop_unknown` are a stop whose driver died before
+ * it settled: the home's owed-stop retry must be able to drive it again, not be refused. `starting`
+ * is an attach whose setup may have applied effects already, so it must be stoppable too.
+ */
+const STOPPABLE_STATES = ['ready', 'start_unknown', 'starting', 'stopping', 'stop_unknown']
+
 export function beginRemoteAttachmentStop(
   this: OrchestrationDb,
   dispatchId: string
@@ -21,23 +29,24 @@ export function beginRemoteAttachmentStop(
       `Remote Dispatch ${dispatchId} was not found.`
     )
   }
-  if (['succeeded', 'failed', 'stopped', 'abandoned'].includes(attachment.state)) {
+  if (ATTACHMENT_SETTLED_STATES.includes(attachment.state)) {
     return attachment
   }
   // Enforced here, on the worker's own host, so a coordinator of any version is refused.
   refuseStopWhileKeptOpen(this, dispatchId)
-  if (!['ready', 'start_unknown'].includes(attachment.state)) {
+  if (!STOPPABLE_STATES.includes(attachment.state)) {
     throw new OrchestrationError(
       'dispatch_inactive',
       `Remote Dispatch ${dispatchId} cannot stop from ${attachment.state}.`
     )
   }
+  // Re-entry keeps the home's owed-stop attempt count and the attachment's effects; only the stop stage moves.
   this.db
     .prepare(
       `UPDATE remote_dispatch_attachments
        SET state = 'stopping', stage = 'stop_requested', capability_hash = NULL,
            updated_at = datetime('now')
-       WHERE dispatch_id = ? AND state IN ('ready', 'start_unknown')`
+       WHERE dispatch_id = ? AND state IN ('ready', 'start_unknown', 'starting', 'stopping', 'stop_unknown')`
     )
     .run(dispatchId)
   return this.getRemoteDispatchAttachment(dispatchId) as RemoteDispatchAttachmentRow

@@ -32,6 +32,14 @@ export const ORCHESTRATION_WORKER_OBSERVATION_HANDLERS: Record<string, CommandHa
       const lines = [
         `${value.dispatch?.id ?? 'unknown'} task=${value.dispatch?.taskId ?? 'unknown'} [${value.worker.state}] stage=${value.worker.stage}`
       ]
+      // The peer host's half, when it reported one, so a stuck attachment is visible here.
+      if (value.remoteAttachment) {
+        lines.push(
+          `Remote attachment: [${value.remoteAttachment.state}] stage=${value.remoteAttachment.stage}${
+            value.remoteAttachment.lastError ? ` error=${value.remoteAttachment.lastError}` : ''
+          }`
+        )
+      }
       if (value.dispatch?.followUpOf) {
         lines.push(`Follow-up of: dispatch:${value.dispatch.followUpOf}`)
       }

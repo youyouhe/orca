@@ -74,8 +74,11 @@ export function reserveRemotePlacement(
       existing?.request_key === params.requestKey &&
       existing.conversation_id === link.conversation_id
     ) {
+      // Renewed here: the retry is about to send, so the stale-reservation sweep must not retire it.
       db.db
-        .prepare('UPDATE remote_placements SET never_sent_at = NULL WHERE task_id = ?')
+        .prepare(
+          `UPDATE remote_placements SET never_sent_at = NULL, created_at = datetime('now') WHERE task_id = ?`
+        )
         .run(params.taskId)
       commitLifecycleWriteTransaction(db.db, transaction)
       return {
@@ -84,11 +87,10 @@ export function reserveRemotePlacement(
         nothingSent: existing.never_sent_at !== null
       }
     }
+    const existingTask = db.getTask(params.taskId)
     const task =
-      db.getTask(params.taskId) ??
-      (params.create
-        ? db.createTask({ ...params.create, id: params.taskId, runId: link.run_id })
-        : undefined)
+      existingTask ??
+      (params.create && db.createTask({ ...params.create, id: params.taskId, runId: link.run_id }))
     if (!task || task.run_id !== link.run_id) {
       throw taskNotFoundError(`Task ${params.taskId} was not found in Run ${link.run_id}.`, {
         taskId: params.taskId,
@@ -101,13 +103,14 @@ export function reserveRemotePlacement(
       .prepare(
         `INSERT INTO remote_placements (
            task_id, run_id, environment_id, conversation_id, state, request_key, prior_task_status,
-           dispatch_id, creator_orca_session_id, creator_pane_key
-         ) VALUES (?, ?, ?, ?, 'reserved', ?, ?, ?, ?, ?)
+           dispatch_id, created_by_start, creator_orca_session_id, creator_pane_key
+         ) VALUES (?, ?, ?, ?, 'reserved', ?, ?, ?, ?, ?, ?)
          ON CONFLICT(task_id) DO UPDATE SET
            run_id = excluded.run_id, environment_id = excluded.environment_id,
            conversation_id = excluded.conversation_id, state = 'reserved',
            request_key = excluded.request_key, prior_task_status = excluded.prior_task_status,
            dispatch_id = excluded.dispatch_id, never_sent_at = NULL,
+           created_at = datetime('now'), created_by_start = excluded.created_by_start,
            creator_orca_session_id = excluded.creator_orca_session_id,
            creator_pane_key = excluded.creator_pane_key`
       )
@@ -119,6 +122,7 @@ export function reserveRemotePlacement(
         params.requestKey,
         task.status,
         params.retryOf ?? null,
+        existingTask ? 0 : 1,
         creator.creatorOrcaSessionId,
         creator.creatorPaneKey
       )

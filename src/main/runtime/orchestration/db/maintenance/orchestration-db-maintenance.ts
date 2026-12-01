@@ -13,6 +13,8 @@ import {
   sweepStaleWorkerDispatches
 } from './stale-worker-dispatch-sweep'
 import { DEFAULT_DECISION_GATE_TIMEOUT_MS, sweepTimedOutDecisionGates } from './decision-gate-sweep'
+import { reconcileStaleStartingAttachments } from '../../legacy-remote/remote-dispatch-attachment-start-reconcile'
+import { releaseStaleReservedPlacements } from '../remote-owned/remote-placement-reservation-release'
 
 const MINUTE = 60_000
 const PRUNE_INTERVAL_MS = 60 * MINUTE
@@ -51,6 +53,8 @@ export class OrchestrationDbMaintenance {
     this.reconcileMutationReceipts()
     // A previous runtime's undecided workers and gates must not wait a full maintenance interval.
     this.sweepUndrivenState()
+    // Immediately, so a restart settles halves the previous process left behind.
+    this.reconcileRemoteHalfStates()
     this.arm()
   }
 
@@ -79,9 +83,19 @@ export class OrchestrationDbMaintenance {
     this.timer.unref()
   }
 
+  private reconcileRemoteHalfStates(): void {
+    try {
+      reconcileStaleStartingAttachments(this.orchestrationDb)
+      releaseStaleReservedPlacements(this.orchestrationDb)
+    } catch (error) {
+      console.warn('[orchestration] remote half-state reconciliation failed', error)
+    }
+  }
+
   private async pass(): Promise<void> {
     this.reconcileMutationReceipts()
     this.sweepUndrivenState()
+    this.reconcileRemoteHalfStates()
     if (this.pruneIsDue() && !(await this.prune())) {
       return
     }
