@@ -1,5 +1,6 @@
 import {
   describeMutationRequestState,
+  isAbandonedMutationReceipt,
   type OrchestrationMutationRequestShowResult
 } from '../../../../../../shared/orchestration/orchestration-mutation-request'
 import { defineOrchestrationMethod } from '../access/orchestration-method-access'
@@ -31,16 +32,19 @@ export const ORCHESTRATION_MUTATION_REQUEST_METHODS = [
           })
         }
       }
+      const receipt = row.receipt ? parseReceipt(row.receipt) : undefined
+      const abandoned = row.state === 'completed' && isAbandonedMutationReceipt(receipt)
       return {
         requestId: params.request,
-        state: row.state,
+        state: abandoned ? 'abandoned' : row.state,
         method: row.method,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        ...(row.receipt ? { receipt: parseReceipt(row.receipt) } : {}),
+        ...(abandoned ? { abandoned: true } : {}),
+        ...(receipt !== undefined ? { receipt } : {}),
         interpretation: describeMutationRequestState({
           requestId: params.request,
-          state: row.state,
+          state: abandoned ? 'abandoned' : row.state,
           method: row.method
         })
       }

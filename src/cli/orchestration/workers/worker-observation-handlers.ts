@@ -40,6 +40,9 @@ export const ORCHESTRATION_WORKER_OBSERVATION_HANDLERS: Record<string, CommandHa
           `Progress: ${value.dispatch.progressNote}${value.dispatch.progressUpdatedAt ? ` (at ${value.dispatch.progressUpdatedAt})` : ''}`
         )
       }
+      if (value.worker.settlementError) {
+        lines.push(`Settlement refused: ${value.worker.settlementError}`)
+      }
       // This Orca's record of a worker on a server that did not answer.
       if (value.server) {
         lines.push(

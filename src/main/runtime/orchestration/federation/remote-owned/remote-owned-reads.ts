@@ -72,6 +72,9 @@ export async function remoteWorkerShow(runtime: ReadsRuntime, record: RemoteDisp
   const owedStop = record.stop_owed
     ? ` A stop is owed; this Orca sends it when ${server.name} answers.`
     : ''
+  const unsettled = record.settlement_error
+    ? ` This Orca could not apply the server's result: ${record.settlement_error}`
+    : ''
   return {
     dispatch: {
       id: record.dispatch_id,
@@ -89,6 +92,7 @@ export async function remoteWorkerShow(runtime: ReadsRuntime, record: RemoteDisp
       agentTerminalHandle: null,
       worktreeId: null,
       lastError: record.last_failure,
+      ...(record.settlement_error ? { settlementError: record.settlement_error } : {}),
       updatedAt: server.asOf
     },
     projection: null,
@@ -97,7 +101,7 @@ export async function remoteWorkerShow(runtime: ReadsRuntime, record: RemoteDisp
     observation: {
       status: 'unverifiable' as const,
       exactWorker: false,
-      reason: `${recordNote(server, heard, closedBecause)} Its output is kept only on ${server.name}.${owedStop}`
+      reason: `${recordNote(server, heard, closedBecause)} Its output is kept only on ${server.name}.${owedStop}${unsettled}`
     },
     server: {
       ...server,

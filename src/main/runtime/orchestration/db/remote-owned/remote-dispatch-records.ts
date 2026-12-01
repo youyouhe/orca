@@ -12,6 +12,7 @@ export type RemoteDispatchRow = {
   status: string
   worker_state: string | null
   last_failure: string | null
+  settlement_error: string | null
   agent: string | null
   last_report: string | null
   stop_owed: number
@@ -137,6 +138,23 @@ export function recordRemoteDispatchReport(
   db.db
     .prepare(`UPDATE remote_dispatches SET last_report = ? WHERE dispatch_id = ?`)
     .run(report, dispatchId)
+}
+
+/** A result the server sent that this Orca's Task half refused; kept until one settles it. */
+export function recordRemoteDispatchSettlementError(
+  db: OrchestrationDb,
+  dispatchId: string,
+  reason: string
+): void {
+  db.db
+    .prepare(`UPDATE remote_dispatches SET settlement_error = ? WHERE dispatch_id = ?`)
+    .run(reason, dispatchId)
+}
+
+export function clearRemoteDispatchSettlementError(db: OrchestrationDb, dispatchId: string): void {
+  db.db
+    .prepare(`UPDATE remote_dispatches SET settlement_error = NULL WHERE dispatch_id = ?`)
+    .run(dispatchId)
 }
 
 /**

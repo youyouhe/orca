@@ -34,6 +34,8 @@ export type WorkerShowResult = {
     agentTerminalHandle: string | null
     worktreeId?: string | null
     lastError?: string | null
+    /** Why this Orca could not apply a result the paired server sent for this worker. */
+    settlementError?: string | null
   }
   projection?: WorkerProjection | null
   terminalResource?: {

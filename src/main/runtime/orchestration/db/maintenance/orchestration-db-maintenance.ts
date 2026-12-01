@@ -33,6 +33,7 @@ export class OrchestrationDbMaintenance {
 
   start(): void {
     this.restoreCheckpoints ??= checkpointOffMainThread(this.orchestrationDb)
+    this.reconcileMutationReceipts()
     this.arm()
   }
 
@@ -62,6 +63,7 @@ export class OrchestrationDbMaintenance {
   }
 
   private async pass(): Promise<void> {
+    this.reconcileMutationReceipts()
     if (this.pruneIsDue() && !(await this.prune())) {
       return
     }
@@ -148,6 +150,15 @@ export class OrchestrationDbMaintenance {
       }
     }
     return true
+  }
+
+  /** Closes pending mutation receipts a cut restart left unowned; an active Dispatch keeps its own. */
+  private reconcileMutationReceipts(): void {
+    try {
+      this.orchestrationDb.reconcileStalePendingMutationReceipts()
+    } catch (error) {
+      console.warn('[orchestration] mutation receipt reconciliation failed', error)
+    }
   }
 
   private pruneIsDue(): boolean {

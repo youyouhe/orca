@@ -5,6 +5,7 @@ import { ensureMutationReceiptCapacity } from './mutation-receipt-capacity'
 import type { OrchestrationDb } from '../orchestration-db'
 import { MUTATION_RECEIPT_COLUMN_LIST } from '../row-column-lists'
 import { retryNotReplayable } from './replay-only-request'
+import { reconcileStalePendingMutationReceipts } from './mutation-receipt-reconciliation'
 
 export function getOrCreateLocalMutationCallerFingerprint(this: OrchestrationDb): string {
   if (this.localMutationCallerFingerprint) {
@@ -212,6 +213,7 @@ export type MutationReceiptStoreMethods = {
   discardPendingMutationReceipt: typeof discardPendingMutationReceipt
   countPendingMutationReceipts: typeof countPendingMutationReceipts
   settlePendingMutationReceipts: typeof settlePendingMutationReceipts
+  reconcileStalePendingMutationReceipts: typeof reconcileStalePendingMutationReceipts
   getMutationReceipt: typeof getMutationReceipt
 }
 
@@ -224,6 +226,7 @@ export function attachMutationReceiptStore(ctor: { prototype: object }): void {
     discardPendingMutationReceipt,
     countPendingMutationReceipts,
     settlePendingMutationReceipts,
+    reconcileStalePendingMutationReceipts,
     getMutationReceipt
   })
 }
