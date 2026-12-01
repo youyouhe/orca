@@ -8,6 +8,8 @@ import {
   listRetiredRunCandidates
 } from './settled-run-retention'
 import { retireSettledRun, type RunPartyLiveness } from './settled-run-retirement'
+import { reconcileStaleStartingAttachments } from '../../legacy-remote/remote-dispatch-attachment-start-reconcile'
+import { releaseStaleReservedPlacements } from '../remote-owned/remote-placement-reservation-release'
 
 const MINUTE = 60_000
 const PRUNE_INTERVAL_MS = 60 * MINUTE
@@ -33,6 +35,8 @@ export class OrchestrationDbMaintenance {
 
   start(): void {
     this.restoreCheckpoints ??= checkpointOffMainThread(this.orchestrationDb)
+    // Immediately, so a restart settles halves the previous process left behind.
+    this.reconcileRemoteHalfStates()
     this.arm()
   }
 
@@ -61,7 +65,17 @@ export class OrchestrationDbMaintenance {
     this.timer.unref()
   }
 
+  private reconcileRemoteHalfStates(): void {
+    try {
+      reconcileStaleStartingAttachments(this.orchestrationDb)
+      releaseStaleReservedPlacements(this.orchestrationDb)
+    } catch (error) {
+      console.warn('[orchestration] remote half-state reconciliation failed', error)
+    }
+  }
+
   private async pass(): Promise<void> {
+    this.reconcileRemoteHalfStates()
     if (this.pruneIsDue() && !(await this.prune())) {
       return
     }
