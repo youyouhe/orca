@@ -22,6 +22,7 @@ import {
   type StructuredSessionTurnOutcome
 } from '../../turn-delivery/send-agent-turn'
 import { subscribeForRedrive } from './structured-session-journal-redrive'
+import { ensureStructuredMailHost } from './structured-mail-host-ensure'
 import type { JournalPublication } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-conversations'
 import { readAgentJournalTurn } from '../../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
 import { isAgentSessionContextClear } from '../../../../../shared/agent-session/conversation-context/agent-session-context-clear'
@@ -240,15 +241,21 @@ export function createStructuredMailboxPointerHost(
     },
 
     async send(input) {
-      const host = getStructuredAgentSessionHost()
+      let host = getStructuredAgentSessionHost()
+      if (!host) {
+        await ensureStructuredMailHost().catch(() => undefined)
+        host = getStructuredAgentSessionHost()
+      }
       if (!host) {
         return { kind: 'unattached' }
       }
-      let outcome: StructuredSessionTurnOutcome
-      try {
-        outcome = await sendAgentTurn({
+      const attempt = (
+        target: NonNullable<ReturnType<typeof getStructuredAgentSessionHost>>,
+        expectedRuntimeFence: number
+      ) =>
+        sendAgentTurn({
           kind: 'structured-session',
-          host,
+          host: target,
           sessionId: input.sessionId,
           callerKey: input.dispatchId
             ? structuredPointerCallerKey(input.dispatchId)
@@ -258,7 +265,7 @@ export function createStructuredMailboxPointerHost(
             // A person's message: queued behind running work or a question, one handed over per turn.
             delivery: 'queue',
             operationId: input.operationId,
-            expectedRuntimeFence: input.expectedRuntimeFence,
+            expectedRuntimeFence,
             beforeRun: () => {
               if (!input.stillOwed()) {
                 throw new StructuredMailObsoleteError()
@@ -267,6 +274,24 @@ export function createStructuredMailboxPointerHost(
             }
           }
         })
+      let outcome: StructuredSessionTurnOutcome
+      try {
+        outcome = await attempt(host, input.expectedRuntimeFence)
+        if (
+          outcome.kind === 'refused' &&
+          outcome.refusal.code === AGENT_SESSION_NOT_ATTACHED.code
+        ) {
+          // The chat may have been detached before a host this edge installs could attach it.
+          await ensureStructuredMailHost().catch(() => undefined)
+          const retried = getStructuredAgentSessionHost()
+          if (retried) {
+            outcome = await attempt(
+              retried,
+              retried.deps.store.getConversation(input.sessionId)?.currentFence ??
+                input.expectedRuntimeFence
+            )
+          }
+        }
       } catch (error) {
         if (error instanceof StructuredMailObsoleteError) {
           return { kind: 'obsolete' }

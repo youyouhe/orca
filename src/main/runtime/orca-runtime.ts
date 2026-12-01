@@ -73,6 +73,7 @@ import {
 } from './orchestration/federation/peer-mail/peer-mail-relay'
 import { structuredAgentSessionHostTabId } from '../../shared/agent-session/view/structured-agent-session-host-tab-id'
 import { runtimeBotChatTreeIndex } from '../bots/bot-chat-tree-host'
+import { installStaleBotRunMailDelivery } from './orchestration/db/runs/stale-bot-run-mail'
 
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging -- SAFETY: The existing Linear installer supplies the canonical prototype surface.
 class OrcaRuntimeService extends OrcaRuntimeWithRelayHostNotices {
@@ -216,6 +217,7 @@ class OrcaRuntimeService extends OrcaRuntimeWithRelayHostNotices {
     this.botChatTreeIndex = runtimeBotChatTreeIndex(this)
     this.automation.botChat = botGroups.withGroupRoomChats(this, this.automation.botChat)
     syncPRAutoRefreshCadence(this.store)
+    installStaleBotRunMailDelivery(this, this.orchestrationMailboxNotifications)
   }
 
   private structuredAgentAvailability?: ReturnType<typeof installAvailability>

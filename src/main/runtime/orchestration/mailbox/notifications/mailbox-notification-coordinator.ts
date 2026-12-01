@@ -11,6 +11,9 @@ import {
   selectOrchestrationPointerBatch
 } from '../terminal-pointer/mailbox-pointer-eligibility'
 import type { OrchestrationStructuredMailboxPointerDelivery } from '../structured-pointer/structured-mailbox-pointer-delivery'
+import { structuredMailboxCustody } from '../routing/structured-session-mail-target'
+import { ensureStructuredHostThen } from '../structured-pointer/structured-mail-host-ensure'
+import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session/identity/orca-session-address-prefix'
 
 type NotificationCoordinatorDependencies<TWaiter extends OrchestrationMessageWaiter> = {
   mailboxOwner: OrchestrationMailboxOwner
@@ -33,11 +36,42 @@ export class OrchestrationMailboxNotificationCoordinator<
 > {
   constructor(private readonly deps: NotificationCoordinatorDependencies<TWaiter>) {}
 
-  deliverForHandle(handle: string, reservedTypes?: ReadonlySet<string>): void {
-    if (this.deps.structuredPointerDelivery?.deliverForHandle(handle, reservedTypes)) {
+  /** Set by the runtime: a bot Run still bound to a lost terminal moves into its bot's current chat Run. */
+  staleBotRunMailRepoint: ((mailboxHandle: string) => string | null) | null = null
+
+  deliverForHandle(
+    handle: string,
+    reservedTypes?: ReadonlySet<string>,
+    options?: { ensureHost?: boolean }
+  ): void {
+    const mailboxHandle = this.staleBotRunMailRepoint?.(handle) ?? handle
+    if (this.deps.structuredPointerDelivery?.deliverForHandle(mailboxHandle, reservedTypes)) {
       return
     }
-    this.deps.pointerDelivery.deliverForHandle(handle, reservedTypes)
+    this.deps.pointerDelivery.deliverForHandle(mailboxHandle, reservedTypes)
+    if (options?.ensureHost !== false) {
+      this.ensureHostForUnverifiable(mailboxHandle, reservedTypes)
+    }
+  }
+
+  /** A missing host reads as unverifiable custody; install it, then rerun this mailbox's lane once. */
+  private ensureHostForUnverifiable(
+    mailboxHandle: string,
+    reservedTypes?: ReadonlySet<string>
+  ): void {
+    if (
+      !mailboxHandle.startsWith('run:') &&
+      !mailboxHandle.startsWith(ORCA_SESSION_ADDRESS_PREFIX)
+    ) {
+      return
+    }
+    const db = this.deps.getDb()
+    if (!db || structuredMailboxCustody(mailboxHandle, db) !== 'unverifiable') {
+      return
+    }
+    ensureStructuredHostThen(mailboxHandle, () =>
+      this.deliverForHandle(mailboxHandle, reservedTypes, { ensureHost: false })
+    )
   }
 
   deliverForTerminal(terminal: OrchestrationMailboxTerminal): void {
