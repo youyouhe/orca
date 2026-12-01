@@ -60,6 +60,8 @@ CREATE TABLE IF NOT EXISTS remote_dispatches (
   status             TEXT NOT NULL DEFAULT 'pending',
   worker_state       TEXT,
   last_failure       TEXT,
+  -- Why this Orca could not apply a result the server sent for this Dispatch; cleared when one settles.
+  settlement_error   TEXT,
   agent              TEXT,
   last_report        TEXT,
   stop_owed          INTEGER NOT NULL DEFAULT 0,

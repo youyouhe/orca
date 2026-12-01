@@ -32,6 +32,7 @@ type WorkerShowFields = {
   attention?: string[]
   waitingOnHuman?: string
   lastError?: string
+  settlementError?: string
   autoReleaseAt?: string
   coordinatedFrom?: string
   next?: string
@@ -83,6 +84,7 @@ export const WORKER_SHOW_VIEW: OrchestrationAgentView<WorkerShowResult, WorkerSh
         !value.terminalResource
           ? `never started: ${value.worker.lastError ?? 'its start failed'}`
           : (value.worker.lastError ?? undefined),
+      settlementError: value.worker.settlementError ?? undefined,
       autoReleaseAt: value.autoReleaseAt ?? undefined,
       coordinatedFrom: value.coordinatedFrom ?? undefined,
       next: value.projection ? renderOrchestrationArgv(value.projection.nextAction.argv) : undefined

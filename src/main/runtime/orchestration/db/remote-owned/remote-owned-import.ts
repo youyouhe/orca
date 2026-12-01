@@ -15,8 +15,10 @@ import {
 import { runLifecycleWriteTransaction } from '../lifecycle-write-transaction-runner'
 import {
   abandonRemoteDispatchStop,
+  clearRemoteDispatchSettlementError,
   isRemoteDispatchTerminal,
   recordRemoteDispatchReport,
+  recordRemoteDispatchSettlementError,
   recordRemoteDispatchState
 } from './remote-dispatch-records'
 import {
@@ -272,7 +274,7 @@ function importWorkerState(
     return undefined
   }
   if (state.removed || task.status === 'failed') {
-    db.settleRemoteAttemptResult({
+    settleRemoteAttemptHere(db, {
       taskId: dispatch.taskId,
       dispatchId: dispatch.id,
       outcome: 'failed',
@@ -280,7 +282,7 @@ function importWorkerState(
       correctedUnobservedPrompt: !state.removed && state.correctedUnobservedPrompt
     })
   } else if (task.status === 'completed') {
-    db.settleRemoteAttemptResult({
+    settleRemoteAttemptHere(db, {
       taskId: dispatch.taskId,
       dispatchId: dispatch.id,
       outcome: 'succeeded',
@@ -294,4 +296,17 @@ function importWorkerState(
     reconcileTaskAfterDispatchInterruption(db, dispatch.taskId, dispatch.id)
   }
   return undefined
+}
+
+/** The Task half runs here; a refusal is written down so worker-show and the Task are not silently stuck. */
+function settleRemoteAttemptHere(
+  db: OrchestrationDb,
+  params: Parameters<OrchestrationDb['settleRemoteAttemptResult']>[0]
+): void {
+  const settlement = db.settleRemoteAttemptResult(params)
+  if (settlement.action === 'rejected') {
+    recordRemoteDispatchSettlementError(db, params.dispatchId, settlement.reason)
+    return
+  }
+  clearRemoteDispatchSettlementError(db, params.dispatchId)
 }

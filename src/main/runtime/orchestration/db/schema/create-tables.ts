@@ -39,6 +39,9 @@ export function createTables(this: OrchestrationDb): void {
       'ALTER TABLE remote_dispatches ADD COLUMN task_settled_here INTEGER NOT NULL DEFAULT 0'
     )
   }
+  if (!this.hasColumn('remote_dispatches', 'settlement_error')) {
+    this.db.exec('ALTER TABLE remote_dispatches ADD COLUMN settlement_error TEXT')
+  }
   for (const [table, column] of [
     ['remote_placements', 'creator_orca_session_id'],
     ['remote_placements', 'creator_pane_key'],
