@@ -23,7 +23,7 @@ describe('orca bot chats', () => {
         bot: 'Docs',
         chats: [chat('busy', 300), chat('waiting', 200, 2), chat('idle', 100)]
       },
-      Date.now()
+      1_000_000
     )
 
     expect(text).toContain('pending=2')

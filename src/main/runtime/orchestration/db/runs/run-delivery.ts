@@ -135,6 +135,7 @@ export function hasOutstandingRunDelivery(this: OrchestrationDb, runId: string):
 
 /** Messages still waiting in a Run's mailbox, read or not: the queue a send would join. */
 export function countUndeliveredRunMailbox(this: OrchestrationDb, runId: string): number {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: COUNT(*) projects one count column.
   const row = this.db
     .prepare(
       `SELECT COUNT(*) AS count FROM messages
